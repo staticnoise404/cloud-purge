@@ -4,13 +4,14 @@
 
 Please do not publish exploitable details in a public issue. Contact the repository owner privately through GitHub's security advisory feature, with a concise description, impact, reproduction steps, and any suggested mitigation.
 
-## Current security boundaries
+## Current project boundaries
 
-- CloudPurge v0.2.0 performs read-only Azure Resource Graph discovery.
-- No Azure resource delete operation is implemented.
-- The CLI's approver name is operator-supplied and is not an authenticated identity assertion.
-- The local SQLite event history is not tamper-proof and is intended for development.
-- Do not commit credentials, subscription-specific inventory exports, database files, or personal/customer data.
+- CloudPurge is a local portfolio simulation using synthetic data.
+- It does not connect to Azure or other cloud subscriptions.
+- It contains no cloud credentials, live discovery client, or resource deletion operation.
+- The CLI approver name is operator-supplied and is not an authenticated identity assertion.
+- The local SQLite event history is not tamper-proof.
+- Do not commit credentials, personal data, or generated local database/report files.
 
 ## Supported versions
 
