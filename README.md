@@ -51,37 +51,14 @@ A `NEEDS_REVIEW` result is only a simulated signal for human investigation. It n
 
 ## Architecture
 
-The diagram below shows the local-only workflow. Every stage uses synthetic data and local application components.
-
-```mermaid
-flowchart LR
-    A(["Synthetic JSON<br/>inventory"]) --> B["Normalize<br/>resource records"]
-    B --> C["Conservative<br/>policy engine"]
-    C --> D{"Assessment"}
-    D -->|Protected / in use| E["Keep out of<br/>review queue"]
-    D -->|Unknown evidence| F["Not evaluated"]
-    D -->|Needs review| G["Local SQLite<br/>candidate queue"]
-    G --> H{"Human decision"}
-    H -->|Reject| I["Record rejection"]
-    H -->|Approve| J["Grace period<br/>and expiry"]
-    J --> K["Re-check evidence<br/>fingerprint"]
-    K --> L["Local audit<br/>event history"]
-    E --> L
-    F --> L
-    I --> L
-    classDef source fill:#10243a,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
-    classDef logic fill:#211a35,stroke:#a371f7,color:#e6edf3,stroke-width:2px
-    classDef review fill:#302711,stroke:#d29922,color:#e6edf3,stroke-width:2px
-    classDef audit fill:#102b20,stroke:#3fb950,color:#e6edf3,stroke-width:2px
-    class A source
-    class B,C logic
-    class D,H review
-    class G,J,K review
-    class E,F,I,L audit
-```
+The animated workflow below shows the complete local-only lifecycle, including the safe branches for protected or unknown resources, explicit human review, the grace period, evidence re-check, and audit history.
 
 <p align="center">
-  <strong>SIMULATION ONLY · NO AZURE CONNECTION · NO DELETE EXECUTOR</strong>
+  <img src="assets/cloudpurge-workflow.svg" alt="CloudPurge animated workflow: synthetic inventory, normalization, conservative assessment, human approval, grace period, evidence re-check and local audit history" width="100%"/>
+</p>
+
+<p align="center">
+  <strong>SYNTHETIC DATA ONLY · NO AZURE CONNECTION · NO DELETE EXECUTOR</strong>
 </p>
 
 See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs/safety-model.md).
