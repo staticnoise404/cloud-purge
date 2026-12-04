@@ -1,0 +1,52 @@
+[
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/lab-rg/providers/Microsoft.Compute/disks/orphan-disk-01",
+    "name": "orphan-disk-01",
+    "type": "Microsoft.Compute/disks",
+    "location": "centralindia",
+    "resourceGroup": "lab-rg",
+    "subscriptionId": "00000000-0000-0000-0000-000000000001",
+    "tags": {"environment": "lab", "owner": "platform-team"},
+    "properties": {"diskState": "Unattached", "diskSizeGB": 32}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/prod-rg/providers/Microsoft.Network/publicIPAddresses/prod-api-ip",
+    "name": "prod-api-ip",
+    "type": "Microsoft.Network/publicIPAddresses",
+    "location": "centralindia",
+    "resourceGroup": "prod-rg",
+    "subscriptionId": "00000000-0000-0000-0000-000000000001",
+    "tags": {"environment": "production", "owner": "api-team"},
+    "properties": {"ipConfiguration": {"id": "/subscriptions/example/networkInterfaces/api-nic/ipConfigurations/ipconfig1"}}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/lab-rg/providers/Microsoft.Network/publicIPAddresses/unassigned-ip",
+    "name": "unassigned-ip",
+    "type": "Microsoft.Network/publicIPAddresses",
+    "location": "centralindia",
+    "resourceGroup": "lab-rg",
+    "subscriptionId": "00000000-0000-0000-0000-000000000001",
+    "tags": {"environment": "lab"},
+    "properties": {"ipConfiguration": null}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/protected-rg/providers/Microsoft.Compute/disks/keep-disk",
+    "name": "keep-disk",
+    "type": "Microsoft.Compute/disks",
+    "location": "centralindia",
+    "resourceGroup": "protected-rg",
+    "subscriptionId": "00000000-0000-0000-0000-000000000001",
+    "tags": {"cloudpurge-exclude": "true", "reason": "recovery-point"},
+    "properties": {"diskState": "Unattached"}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/lab-rg/providers/Microsoft.Compute/virtualMachines/lab-vm-01",
+    "name": "lab-vm-01",
+    "type": "Microsoft.Compute/virtualMachines",
+    "location": "centralindia",
+    "resourceGroup": "lab-rg",
+    "subscriptionId": "00000000-0000-0000-0000-000000000001",
+    "tags": {"environment": "lab"},
+    "properties": {"provisioningState": "Succeeded"}
+  }
+]

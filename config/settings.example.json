@@ -1,0 +1,20 @@
+{
+  "mode": "simulation",
+  "database_path": "data/cloudpurge.db",
+  "default_grace_hours": 72,
+  "approval_expiry_days": 7,
+  "protected_tag_names": [
+    "cloudpurge-exclude",
+    "cloudpurge-protect"
+  ],
+  "protected_tag_values": [
+    "true",
+    "yes",
+    "1"
+  ],
+  "safety": {
+    "azure_connection_enabled": false,
+    "deletion_enabled": false,
+    "manual_approval_required": true
+  }
+}
