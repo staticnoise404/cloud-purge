@@ -1,0 +1,37 @@
+trigger:
+  branches:
+    include:
+      - main
+      - feature/*
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  pythonVersion: '3.11'
+
+steps:
+  - task: UsePythonVersion@0
+    displayName: Select Python $(pythonVersion)
+    inputs:
+      versionSpec: '$(pythonVersion)'
+      addToPath: true
+
+  - script: |
+      python -m pip install --upgrade pip
+      python -m pip install -e ".[dev]"
+    displayName: Install package and development tools
+
+  - script: python -m pytest
+    displayName: Run unit tests
+
+  - script: python -m ruff check src tests
+    displayName: Run Ruff lint checks
+
+  - script: python -m cloudpurge demo --input data/sample_inventory.json --output "$(Agent.TempDirectory)/cloudpurge-report.json" --database "$(Agent.TempDirectory)/cloudpurge-ci.db"
+    displayName: Run safe sample inventory smoke test

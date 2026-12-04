@@ -1,0 +1,24 @@
+{
+  "mode": "read-only",
+  "database_path": "data/cloudpurge.db",
+  "default_grace_hours": 72,
+  "approval_expiry_days": 7,
+  "protected_tag_names": [
+    "cloudpurge-exclude",
+    "cloudpurge-protect"
+  ],
+  "protected_tag_values": [
+    "true",
+    "yes",
+    "1"
+  ],
+  "discovery": {
+    "resource_graph_page_size": 1000,
+    "max_pages": 10000
+  },
+  "safety": {
+    "deletion_enabled": false,
+    "manual_approval_required": true,
+    "revalidate_before_action": true
+  }
+}

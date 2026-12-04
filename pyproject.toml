@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudpurge-azure-cleanup"
+version = "0.2.0"
+description = "Approval-based Azure resource hygiene with read-only discovery and audit history"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Rishi Raj Yadav" }]
+keywords = ["azure", "cloud-governance", "resource-cleanup", "cost-optimization", "devops"]
+dependencies = []
+
+[project.optional-dependencies]
+azure = ["azure-identity>=1.17,<2", "azure-mgmt-resourcegraph>=8,<9"]
+dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
+
+[project.scripts]
+cloudpurge = "cloudpurge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
