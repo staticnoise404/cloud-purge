@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cloudpurge-azure-cleanup"
-version = "0.2.0"
-description = "Approval-based Azure resource hygiene with read-only discovery and audit history"
+version = "0.3.0"
+description = "A local simulation of approval-based Azure resource hygiene"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Rishi Raj Yadav" }]
@@ -13,7 +13,6 @@ keywords = ["azure", "cloud-governance", "resource-cleanup", "cost-optimization"
 dependencies = []
 
 [project.optional-dependencies]
-azure = ["azure-identity>=1.17,<2", "azure-mgmt-resourcegraph>=8,<9"]
 dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
 
 [project.scripts]
