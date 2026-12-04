@@ -1,7 +1,13 @@
 # CloudPurge
 
-**Approval-based Azure resource cleanup simulation**  
-*Discover. Analyse. Approve. Audit.*
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=900&color=58A6FF&center=true&vCenter=true&width=760&lines=Discover+synthetic+resources;Assess+with+conservative+rules;Request+human+approval;Record+every+decision" alt="CloudPurge workflow: discover, assess, review, audit" />
+</p>
+
+<p align="center">
+  <strong>Approval-based Azure resource cleanup simulation</strong><br/>
+  <em>Discover. Analyse. Approve. Audit.</em>
+</p>
 
 CloudPurge is a portfolio project that demonstrates how a safe cloud-resource cleanup workflow can be designed. It uses **synthetic Azure-style resource records only**. It does not connect to Azure, require a subscription, deploy infrastructure, or delete real resources.
 
@@ -45,34 +51,38 @@ A `NEEDS_REVIEW` result is only a simulated signal for human investigation. It n
 
 ## Architecture
 
-```text
-Synthetic JSON inventory
-          |
-          v
- Resource normalization
-          |
-          v
- Conservative policy engine
-    /       |        \
-PROTECTED IN_USE  NOT_EVALUATED
-          |
-     NEEDS_REVIEW
-          |
-          v
- Local SQLite review queue
-          |
-   Human approve / reject
-          |
-  Grace period + expiry
-          |
- Evidence-change invalidation
-          |
-          v
-   Local audit history
+The diagram below shows the local-only workflow. Every stage uses synthetic data and local application components.
 
-       NO AZURE CONNECTION
-       NO DELETE EXECUTOR
+```mermaid
+flowchart LR
+    A(["Synthetic JSON<br/>inventory"]) --> B["Normalize<br/>resource records"]
+    B --> C["Conservative<br/>policy engine"]
+    C --> D{"Assessment"}
+    D -->|Protected / in use| E["Keep out of<br/>review queue"]
+    D -->|Unknown evidence| F["Not evaluated"]
+    D -->|Needs review| G["Local SQLite<br/>candidate queue"]
+    G --> H{"Human decision"}
+    H -->|Reject| I["Record rejection"]
+    H -->|Approve| J["Grace period<br/>and expiry"]
+    J --> K["Re-check evidence<br/>fingerprint"]
+    K --> L["Local audit<br/>event history"]
+    E --> L
+    F --> L
+    I --> L
+    classDef source fill:#10243a,stroke:#58a6ff,color:#e6edf3,stroke-width:2px
+    classDef logic fill:#211a35,stroke:#a371f7,color:#e6edf3,stroke-width:2px
+    classDef review fill:#302711,stroke:#d29922,color:#e6edf3,stroke-width:2px
+    classDef audit fill:#102b20,stroke:#3fb950,color:#e6edf3,stroke-width:2px
+    class A source
+    class B,C logic
+    class D,H review
+    class G,J,K review
+    class E,F,I,L audit
 ```
+
+<p align="center">
+  <strong>SIMULATION ONLY · NO AZURE CONNECTION · NO DELETE EXECUTOR</strong>
+</p>
 
 See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs/safety-model.md).
 
@@ -95,7 +105,7 @@ No Azure account, Azure CLI, credentials, cloud services, or paid infrastructure
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
