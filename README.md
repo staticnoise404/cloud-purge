@@ -1,104 +1,97 @@
 # CloudPurge
 
-**Approval-based Azure resource hygiene**  
-*Discover. Analyse. Approve. Automate.*
+**Approval-based Azure resource cleanup simulation**  
+*Discover. Analyse. Approve. Audit.*
 
-CloudPurge is a safety-first Azure resource hygiene platform. It inventories Azure resources, applies conservative resource-specific checks, records explicit human review decisions, and keeps an auditable event history. The goal is to reduce waste without turning a cost-optimization tool into an infrastructure risk.
+CloudPurge is a portfolio project that demonstrates how a safe cloud-resource cleanup workflow can be designed. It uses **synthetic Azure-style resource records only**. It does not connect to Azure, require a subscription, deploy infrastructure, or delete real resources.
 
-> **Current release: v0.2.0 — read-only discovery and manual review.** CloudPurge does not contain an Azure resource deletion operation. An approval is recorded for workflow development and is **not** a deletion authorization.
+> **Portfolio-only scope:** all discovery data is simulated locally. There is no Azure SDK, credential flow, live scanner, or deletion executor in this project.
 
-## Why CloudPurge exists
+## Why this project exists
 
-Unused cloud resources are easy to overlook. A detached managed disk may still hold recovery data; an unassociated public IP may be intentionally reserved; a network interface may belong to a managed service. Low utilization or missing relationships are signals to investigate, not proof that a resource is safe to remove.
+Cloud waste often comes from resources that appear unused but may still have business value. CloudPurge demonstrates a cautious workflow that separates detection from human decision-making.
 
-CloudPurge separates discovery from decision-making:
+## Workflow
 
-1. Discover resources using Azure Resource Graph.
-2. Evaluate only resource types with explicit policy rules.
-3. Put potential candidates into a human review queue.
-4. Require a named approver and change-ticket reference for every decision.
-5. Enforce a grace period and approval expiry in the review register.
-6. Invalidate a decision when inventory evidence changes.
-7. Keep a timestamped event history for discovery and decisions.
+1. Load a synthetic inventory from a local JSON file.
+2. Normalize resource records.
+3. Apply conservative, resource-specific assessment rules.
+4. Place possible cleanup candidates into a review queue.
+5. Record a manual approve or reject decision with a demo ticket reference.
+6. Enforce a grace period and approval expiry in the local workflow.
+7. Record discovery, decisions, cancellations, and evidence changes in a local SQLite event history.
 
-## Current capabilities
+**No approval = No deletion.** In this portfolio build, deletion is not implemented at all—even after approval.
 
-| Capability | Status |
+## Current features
+
+| Feature | Status |
 |---|---|
-| Local sample inventory | Available |
-| Azure Resource Graph inventory | Available; read-only |
-| Resource Graph continuation paging | Available; incomplete results fail closed |
-| Unattached managed-disk signal | Available; manual review only |
-| Unassociated public-IP signal | Available; manual review only |
-| NIC without VM association signal | Available; manual review only |
-| Protection tags | Available |
-| Manual approve/reject via CLI | Available |
-| Grace period and approval expiry | Available in local review register |
-| Cancel approval during grace period | Available |
-| Evidence fingerprint and approval invalidation | Available |
-| Local SQLite audit event history | Available |
-| Azure Monitor usage analysis | Planned |
-| Authenticated web approval portal | Planned |
-| Azure Functions orchestration | Planned |
-| Azure deletion executor | **Not implemented** |
+| Synthetic Azure-style inventory | Implemented |
+| Resource assessment rules | Implemented |
+| Protected-resource tags | Implemented |
+| Manual approve/reject workflow | Implemented |
+| Grace period and approval expiry | Implemented |
+| Approval cancellation | Implemented |
+| Evidence fingerprint and decision invalidation | Implemented |
+| Local SQLite review register and audit history | Implemented |
+| CLI demo and reports | Implemented |
+| Automated unit tests and CI pipeline | Included |
+| Live Azure connection | **Out of scope** |
+| Azure deployment or hosting | **Out of scope** |
+| Resource deletion | **Not implemented** |
 
-A NEEDS_REVIEW result means investigate this resource. It never means safe to delete. Unsupported types are marked NOT_EVALUATED; missing evidence never becomes a candidate.
+A `NEEDS_REVIEW` result is only a simulated signal for human investigation. It never means a resource is safe to delete. Unsupported resource types or missing evidence are marked `NOT_EVALUATED`.
 
 ## Architecture
 
-    Azure Subscription
-            |
-            v
-    Azure Resource Graph (read-only)
-            |
-      Complete inventory
-    (continuation paging)
-            |
-            v
-    Resource normalization
-            |
-            v
-    Resource-specific policy
-       /       |       \
-    PROTECTED IN_USE NOT_EVALUATED
-            |
-       NEEDS_REVIEW
-            |
-            v
-    SQLite review register
-            |
-    Human approve / reject
-            |
-    Grace period + expiry
-            |
-    Evidence-change invalidation
-            |
-            v
-    Local audit event history
+```text
+Synthetic JSON inventory
+          |
+          v
+ Resource normalization
+          |
+          v
+ Conservative policy engine
+    /       |        \
+PROTECTED IN_USE  NOT_EVALUATED
+          |
+     NEEDS_REVIEW
+          |
+          v
+ Local SQLite review queue
+          |
+   Human approve / reject
+          |
+  Grace period + expiry
+          |
+ Evidence-change invalidation
+          |
+          v
+   Local audit history
 
-No deletion executor is present in v0.2.0.
+       NO AZURE CONNECTION
+       NO DELETE EXECUTOR
+```
 
-See docs/architecture.md and docs/safety-model.md for implementation details and planned controls.
+See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs/safety-model.md).
 
 ## Repository layout
 
-- `config/`: example settings
 - `data/`: synthetic sample inventory
 - `docs/`: architecture, development, and safety model
-- `src/cloudpurge/`: Python package and command-line interface
-- `tests/`: policy, inventory, model, and approval tests
-- `azure-pipelines.yml`: Azure DevOps CI pipeline
+- `src/cloudpurge/`: Python package, policy engine, and CLI
+- `tests/`: automated tests
+- `azure-pipelines.yml`: CI pipeline for tests, linting, and the local demo
 
 ## Requirements
 
 - Python 3.11 or newer
 - Git
-- Azure CLI only for live Azure inventory
-- An Azure identity with read-only access to the selected subscription and permission to query Azure Resource Graph
 
-The local demo, policy engine, approval register, and tests use the Python standard library. Azure dependencies are optional and imported only by the live scanner.
+No Azure account, Azure CLI, credentials, cloud services, or paid infrastructure are required.
 
-## Windows PowerShell setup
+## Run locally (Windows PowerShell)
 
 ```powershell
 py -3.11 -m venv .venv
@@ -107,16 +100,14 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Run the tests and lint checks:
+Run tests and lint:
 
 ```powershell
 python -m pytest
 python -m ruff check src tests
 ```
 
-## Try CloudPurge without Azure
-
-The sample inventory is synthetic. It does not connect to Azure or modify cloud resources.
+Run the sample simulation:
 
 ```powershell
 python -m cloudpurge demo --input data/sample_inventory.json --output data/demo-report.json
@@ -125,115 +116,36 @@ python -m cloudpurge approvals
 python -m cloudpurge audit
 ```
 
-The local database defaults to `data/cloudpurge.db`. Change it per command with `--database` or globally for the process with `CLOUDPURGE_DATABASE_PATH`. Generated reports and the SQLite database are excluded by `.gitignore`.
-
-## Scan an Azure subscription (read-only)
-
-Install optional Azure dependencies:
+Approve or reject a simulated candidate:
 
 ```powershell
-python -m pip install -e ".[azure]"
+python -m cloudpurge decide --resource-id "/subscriptions/demo-sub/resourceGroups/lab-rg/providers/Microsoft.Compute/disks/orphan-disk-01" --decision approve --approver "Demo Reviewer" --ticket "DEMO-1001"
 ```
 
-Authenticate and confirm the subscription:
+The approval is only a workflow demonstration. It cannot trigger an Azure action.
 
-```powershell
-az login
-az account show
-```
+The local database defaults to `data/cloudpurge.db`. Generated reports and databases are excluded by `.gitignore`.
 
-Set the target subscription ID explicitly:
+## Safety boundaries
 
-```powershell
-$env:AZURE_SUBSCRIPTION_ID = "YOUR-SUBSCRIPTION-ID"
-```
-
-Run the read-only scan:
-
-```powershell
-python -m cloudpurge scan --subscription-id $env:AZURE_SUBSCRIPTION_ID --output data/inventory-report.json
-```
-
-The query pages through Azure Resource Graph results. If Azure reports truncation without a continuation token, CloudPurge stops rather than assessing a partial inventory.
-
-## Manual review workflow
-
-List candidates and copy the exact Azure resource ID:
-
-```powershell
-python -m cloudpurge candidates
-```
-
-Approve a candidate only after independently checking the owner, business purpose, dependencies, locks, backups and retention requirements, and change window:
-
-```powershell
-python -m cloudpurge decide --resource-id "/subscriptions/.../providers/Microsoft.Compute/disks/example" --decision approve --approver "Your Name" --ticket "CHG-12345" --grace-hours 72 --expiry-days 7
-```
-
-Reject a candidate:
-
-```powershell
-python -m cloudpurge decide --resource-id "/subscriptions/.../providers/Microsoft.Compute/disks/example" --decision reject --approver "Your Name" --ticket "CHG-12346"
-```
-
-Cancel an approval before its grace period ends:
-
-```powershell
-python -m cloudpurge cancel --resource-id "/subscriptions/.../providers/..." --actor "Your Name" --reason "Change window withdrawn"
-```
-
-Inspect the event history:
-
-```powershell
-python -m cloudpurge audit --resource-id "/subscriptions/.../providers/..."
-```
-
-The `--approver` value is a local operator attestation in this CLI release; it is not an authenticated Entra ID identity. Production approval must move to an authenticated service before any destructive automation is considered.
-
-## Candidate signals in v0.2.0
-
-| Resource type | Signal | Assessment | Manual checks still required |
-|---|---|---|---|
-| Managed disk | `properties.diskState == Unattached` | NEEDS_REVIEW | Backup, retention, recovery, owner, restore requirements |
-| Public IP | `properties.ipConfiguration == null` | NEEDS_REVIEW | Load balancers, gateways, NAT, reservations, service references |
-| Network interface | `properties.virtualMachine == null` | NEEDS_REVIEW | VM scale sets, managed services, IP configurations, service references |
-| Other types | No explicit policy | NOT_EVALUATED | Resource-specific checks must be implemented first |
-
-Protection tags (case-insensitive keys and values):
-
-- `cloudpurge-exclude=true`
-- `cloudpurge-protect=true`
-
-Values `true`, `yes`, and `1` are treated as enabled. Protection tags supplement—not replace—Azure locks, deny assignments, policy, relationship checks, and business-owner review.
-
-## Quality checks
-
-The Azure DevOps pipeline runs on pushes to `main` and `feature/*`, and on pull requests targeting `main`. It installs the package, executes unit tests, runs Ruff, and performs the safe sample-inventory smoke test. No Azure credentials or live subscription are required by CI.
+- The inventory is synthetic and stored in the repository.
+- The application has no Azure SDK dependencies or credential handling.
+- The application cannot query or modify an Azure subscription.
+- The CLI has no scan or delete command.
+- Approval is a local demonstration, not authenticated production authorization.
+- SQLite audit history is for demonstration and is not tamper-proof.
 
 ## Roadmap
 
-1. Expand inventory schemas and resource-specific relationship checks.
-2. Add Azure Monitor metrics with explicit per-type measurement windows.
-3. Introduce a dependency graph and ownership metadata.
-4. Replace local CLI attestation with an Entra ID-authenticated approval service.
-5. Add approval expiry notifications, cancellation workflow, and durable audit storage.
-6. Add fresh pre-action resource revalidation and a separate execution identity.
-7. Add Azure Functions orchestration and a controlled deletion executor behind a deployment and policy gate.
-8. Add Terraform infrastructure and Azure DevOps deployment stages.
+1. Improve the local demonstration experience and reporting.
+2. Add a small web dashboard for simulated inventory and approvals.
+3. Improve test coverage and CI quality gates.
+4. Document design trade-offs and threat-model decisions.
 
-## Security posture
-
-- Discovery is read-only.
-- No delete command, SDK delete call, or delete permission is used in this release.
-- Manual approval is mandatory in the design; the current CLI captures an operator-supplied name and ticket reference only.
-- Approval is tied to a fingerprint of the inventory evidence. Changed evidence invalidates the decision and returns the resource to review.
-- Missing data, unsupported types, paging errors, and ambiguous relationships fail closed.
-- Never commit Azure credentials, `.env` files, generated inventory reports, or the local database.
-
-Read [SECURITY.md](SECURITY.md) before reporting a security issue.
+Live Azure integration, Azure deployment, and real deletion are intentionally excluded from this portfolio project's scope.
 
 ## Author
 
 **Rishi Raj Yadav**  
 Azure Cloud & DevOps Engineer  
-GitHub: [@staticnoise404](https://github.com/staticnoise404)
+[GitHub @staticnoise404](https://github.com/staticnoise404)
