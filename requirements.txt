@@ -1,3 +1,0 @@
-# Optional Azure discovery dependencies. Core demo and tests use the standard library.
-azure-identity>=1.17,<2
-azure-mgmt-resourcegraph>=8,<9
