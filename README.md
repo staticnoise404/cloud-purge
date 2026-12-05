@@ -31,6 +31,18 @@ It runs entirely on Azure-native services: an **Azure Automation** runbook on a 
   <img src="assets/cloudpurge-workflow.svg" alt="CloudPurge animated workflow: live discovery with managed identity, rule checks, tagging, human approval, grace period, evidence re-check, deletion and audit log" width="100%"/>
 </p>
 
+## What this project demonstrates
+
+| Area | In this repo |
+|---|---|
+| Azure automation | Scheduled Azure Automation runbook (PowerShell 7.2, Az modules) |
+| Identity & security | System-assigned managed identity, least-secret design, RBAC role assignments |
+| Infrastructure as code | Terraform (azurerm 4.x) with input validation, outputs and a remote-state backend |
+| CI/CD | Azure DevOps multi-stage YAML: test → validate → Checkov → plan → approval-gated apply |
+| Governance | Tag-driven approval workflow, protection tags, resource locks respected, audit trail |
+| Cost optimization | Removes orphaned disks, public IPs, NICs, old snapshots and empty resource groups |
+| Testing | Python simulator of the same workflow with 30 unit tests and Ruff linting |
+
 ## How it works
 
 1. **Discover** – once a day the runbook scans the subscription with the Automation Account's managed identity.
@@ -45,6 +57,29 @@ It runs entirely on Azure-native services: an **Azure Automation** runbook on a 
    storage account, as well as to the Automation job output.
 
 **No approval = no deletion.**
+
+<p align="center">
+  <img src="assets/cloudpurge-terminal.svg" alt="Animated terminal: example CloudPurge run showing new, pending, approved, grace, deleted and protected resources and the audit log" width="100%"/>
+</p>
+
+### Example audit record
+
+Every run writes one JSON file with a record like this for each resource it looked at:
+
+```json
+{
+  "timestamp": "2026-12-05T20:30:01.0000000Z",
+  "runId": "20261205-203001",
+  "mode": "Enforce",
+  "type": "Disk",
+  "name": "disk-test-07",
+  "resourceGroup": "rg-lab",
+  "evidence": "diskState=Unattached, no managedBy",
+  "approver": "Rishi",
+  "ticket": "CHG-1042",
+  "outcome": "DELETED"
+}
+```
 
 ### Approve or reject from the Azure CLI
 
