@@ -45,6 +45,10 @@ It runs entirely on Azure-native services: an **Azure Automation** runbook on a 
 
 ## How it works
 
+<p align="center">
+  <img src="assets/cloudpurge-steps.svg" alt="Animated: CloudPurge in 6 steps — find, mark, a person approves, wait 3 days, check again, delete and log" width="100%"/>
+</p>
+
 1. **Discover** – once a day the runbook scans the subscription with the Automation Account's managed identity.
 2. **Assess** – narrow, per-type rules decide what is unused. Only clear evidence counts.
 3. **Tag** – each unused resource is tagged `cloudpurge-status=pending-review` and `cloudpurge-detected=<date>`.
