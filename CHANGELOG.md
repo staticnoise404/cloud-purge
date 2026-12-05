@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0] - 2026-12-05
+
+### Added
+- Live executor: Azure Automation runbook `Invoke-CloudPurge` (PowerShell 7.2) that finds unused disks, public IPs and NICs, with opt-in NSGs, old snapshots and empty resource groups.
+- Tag-based human approval (`cloudpurge-decision`, `cloudpurge-approver`, `cloudpurge-ticket`), grace period, evidence re-check before deletion, and automatic approval reset when a resource is used again.
+- JSON audit log per run, written with the managed identity to a versioned storage container.
+- Terraform for the Automation Account, managed identity, RBAC, audit storage, runbook and daily schedule.
+- Pipeline stages for runbook lint, Terraform validate, Checkov, plan and approval-gated apply.
+
+### Changed
+- The Python package is now the offline simulator and rule test bench for the live executor.
+- README, architecture, safety model, security policy and workflow diagram describe the live workflow.
+
+### Safety
+- Report (dry-run) mode and required approval are the defaults. Protection tags on a resource or resource group always win.
+
 ## [0.3.0] - 2026-12-05
 
 ### Changed

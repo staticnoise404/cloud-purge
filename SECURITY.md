@@ -6,12 +6,11 @@ Please do not publish exploitable details in a public issue. Contact the reposit
 
 ## Current project boundaries
 
-- CloudPurge is a local portfolio simulation using synthetic data.
-- It does not connect to Azure or other cloud subscriptions.
-- It contains no cloud credentials, live discovery client, or resource deletion operation.
-- The CLI approver name is operator-supplied and is not an authenticated identity assertion.
-- The local SQLite event history is not tamper-proof.
-- Do not commit credentials, personal data, or generated local database/report files.
+- The live executor (`azure/`) deletes real Azure resources, but only after human approval, a grace period and an evidence re-check. See [docs/safety-model.md](docs/safety-model.md).
+- It authenticates with a managed identity. No credentials are stored in code or in the pipeline.
+- `cloudpurge-approver` is a name in a tag, not a verified identity; the Azure Activity Log records who changed it.
+- The Python simulator (`src/cloudpurge`) uses synthetic data only and cannot reach Azure.
+- Do not commit credentials, `terraform.tfvars`, state files, personal data, or generated database/report files.
 
 ## Supported versions
 

@@ -1,138 +1,179 @@
 # CloudPurge
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=900&color=58A6FF&center=true&vCenter=true&width=760&lines=Discover+synthetic+resources;Assess+with+conservative+rules;Request+human+approval;Record+every+decision" alt="CloudPurge workflow: discover, assess, review, audit" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=900&color=58A6FF&center=true&vCenter=true&width=760&lines=Discover+unused+Azure+resources;Require+human+approval;Hold+a+grace+period;Re-check%2C+delete%2C+audit" alt="CloudPurge workflow: discover, approve, grace period, re-check, delete, audit" />
 </p>
 
 <p align="center">
-  <strong>Approval-based Azure resource cleanup simulation</strong><br/>
-  <em>Discover. Analyse. Approve. Audit.</em>
+  <strong>Approval-based cleanup of unused Azure resources</strong><br/>
+  <em>Discover. Approve. Wait. Re-check. Delete. Audit.</em>
 </p>
 
-CloudPurge is a portfolio project that demonstrates how a safe cloud-resource cleanup workflow can be designed. It uses **synthetic Azure-style resource records only**. It does not connect to Azure, require a subscription, deploy infrastructure, or delete real resources.
+<p align="center">
+  <img src="https://img.shields.io/badge/Azure_Automation-0078D4?style=flat-square&logo=microsoftazure&logoColor=white"/>
+  <img src="https://img.shields.io/badge/PowerShell_7.2-5391FE?style=flat-square&logo=powershell&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Terraform-7B42BC?style=flat-square&logo=terraform&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Azure_DevOps-0078D7?style=flat-square&logo=azuredevops&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Python_simulator-3776AB?style=flat-square&logo=python&logoColor=white"/>
+</p>
 
-> **Portfolio-only scope:** all discovery data is simulated locally. There is no Azure SDK, credential flow, live scanner, or deletion executor in this project.
+Orphaned disks, unattached public IPs and leftover NICs keep billing long after the VM they belonged to is gone.
+CloudPurge finds them in a live Azure subscription and removes them, but **never on its own say-so**:
+every deletion needs a human approval, waits out a grace period, and is re-checked right before it happens.
+Every outcome is written to an audit log.
 
-## Why this project exists
-
-Cloud waste often comes from resources that appear unused but may still have business value. CloudPurge demonstrates a cautious workflow that separates detection from human decision-making.
-
-## Workflow
-
-1. Load a synthetic inventory from a local JSON file.
-2. Normalize resource records.
-3. Apply conservative, resource-specific assessment rules.
-4. Place possible cleanup candidates into a review queue.
-5. Record a manual approve or reject decision with a demo ticket reference.
-6. Enforce a grace period and approval expiry in the local workflow.
-7. Record discovery, decisions, cancellations, and evidence changes in a local SQLite event history.
-
-**No approval = No deletion.** In this portfolio build, deletion is not implemented at all—even after approval.
-
-## Current features
-
-| Feature | Status |
-|---|---|
-| Synthetic Azure-style inventory | Implemented |
-| Resource assessment rules | Implemented |
-| Protected-resource tags | Implemented |
-| Manual approve/reject workflow | Implemented |
-| Grace period and approval expiry | Implemented |
-| Approval cancellation | Implemented |
-| Evidence fingerprint and decision invalidation | Implemented |
-| Local SQLite review register and audit history | Implemented |
-| CLI demo and reports | Implemented |
-| Automated unit tests and CI pipeline | Included |
-| Live Azure connection | **Out of scope** |
-| Azure deployment or hosting | **Out of scope** |
-| Resource deletion | **Not implemented** |
-
-A `NEEDS_REVIEW` result is only a simulated signal for human investigation. It never means a resource is safe to delete. Unsupported resource types or missing evidence are marked `NOT_EVALUATED`.
+It runs entirely on Azure-native services: an **Azure Automation** runbook on a daily schedule, signed in with a
+**managed identity** (no secrets), deployed with **Terraform** through an **Azure DevOps YAML pipeline**.
 
 ## Architecture
 
-The animated workflow below shows the complete local-only lifecycle, including the safe branches for protected or unknown resources, explicit human review, the grace period, evidence re-check, and audit history.
-
 <p align="center">
-  <img src="assets/cloudpurge-workflow.svg" alt="CloudPurge animated workflow: synthetic inventory, normalization, conservative assessment, human approval, grace period, evidence re-check and local audit history" width="100%"/>
+  <img src="assets/cloudpurge-workflow.svg" alt="CloudPurge animated workflow: live discovery with managed identity, rule checks, tagging, human approval, grace period, evidence re-check, deletion and audit log" width="100%"/>
 </p>
 
-<p align="center">
-  <strong>SYNTHETIC DATA ONLY · NO AZURE CONNECTION · NO DELETE EXECUTOR</strong>
-</p>
+## How it works
 
-See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs/safety-model.md).
+1. **Discover** – once a day the runbook scans the subscription with the Automation Account's managed identity.
+2. **Assess** – narrow, per-type rules decide what is unused. Only clear evidence counts.
+3. **Tag** – each unused resource is tagged `cloudpurge-status=pending-review` and `cloudpurge-detected=<date>`.
+4. **Approve** – a person reviews it and adds `cloudpurge-decision=approve` plus `cloudpurge-approver=<name>`
+   (and optionally `cloudpurge-ticket=<change ref>`), or `cloudpurge-decision=reject` to keep it.
+5. **Grace period** – the approval starts a grace period (default 3 days), shown as `cloudpurge-status=approved-grace`.
+6. **Re-check** – after the grace period the resource must still be unused in that run. If it was used again at
+   any point, all CloudPurge tags, including the approval, are removed and it needs a new review.
+7. **Delete and audit** – the resource is deleted and the run's outcome for every resource is written as JSON to a
+   storage account, as well as to the Automation job output.
+
+**No approval = no deletion.**
+
+### Approve or reject from the Azure CLI
+
+```bash
+# approve
+az tag update --operation merge --resource-id "<resource-id>" \
+  --tags cloudpurge-decision=approve cloudpurge-approver="Rishi" cloudpurge-ticket="CHG-1042"
+
+# reject (CloudPurge keeps it and never asks again)
+az tag update --operation merge --resource-id "<resource-id>" --tags cloudpurge-decision=reject
+
+# see everything waiting for review
+az resource list --tag cloudpurge-status=pending-review -o table
+```
+
+## What it cleans
+
+| Type | Counts as unused when | Default |
+|---|---|---|
+| `Disk` | Disk state is `Unattached` and nothing manages it | On |
+| `PublicIp` | No IP configuration and no NAT gateway | On |
+| `Nic` | Not attached to a VM or a private endpoint | On |
+| `Nsg` | Not linked to any subnet or NIC | Opt-in |
+| `Snapshot` | Older than `snapshot_retention_days` (30) | Opt-in |
+| `EmptyResourceGroup` | Contains no resources (system groups such as `NetworkWatcherRG` are always skipped) | Opt-in |
+
+## Safety model
+
+| Guardrail | How |
+|---|---|
+| Dry run first | `mode = "Report"` (the default) lists what would happen and changes nothing |
+| Human approval | Deletion needs `cloudpurge-decision=approve` **and** a named `cloudpurge-approver` |
+| Grace period | Deletion only after `grace_days` have passed since the approval |
+| Evidence re-check | The resource must still match an unused rule in the run that deletes it |
+| Approval reset | If a resource is used again, its approval is removed automatically |
+| Protection tags | `cloudpurge-exclude` or `cloudpurge-protect` = `true`/`yes`/`1` on a resource **or its resource group** |
+| Resource locks | Respected; a locked resource fails to delete and the failure is logged |
+| Least secrets | Managed identity only, no keys or passwords in code or pipeline |
+| Self-protection | CloudPurge's own resources carry `cloudpurge-protect=true` |
+| Audit trail | One JSON file per run in a versioned storage container with soft delete |
+
+Fully automatic cleanup is available by setting `require_approval = false`: resources are then deleted
+`grace_days` after they were first detected, if they are still unused. See [docs/safety-model.md](docs/safety-model.md).
 
 ## Repository layout
 
-- `data/`: synthetic sample inventory
-- `docs/`: architecture, development, and safety model
-- `src/cloudpurge/`: Python package, policy engine, and CLI
-- `tests/`: automated tests
-- `azure-pipelines.yml`: CI pipeline for tests, linting, and the local demo
+```
+.
+├── azure/
+│   ├── runbooks/Invoke-CloudPurge.ps1   # live executor (Azure Automation, PowerShell 7.2)
+│   └── terraform/                       # automation account, identity, RBAC, audit storage, schedule
+├── src/cloudpurge/                      # offline Python simulator of the same workflow
+├── tests/                               # simulator unit tests
+├── data/sample_inventory.json           # synthetic inventory for the simulator
+├── docs/                                # architecture, safety model, development guide
+└── azure-pipelines.yml                  # test → validate → plan → approval → apply
+```
 
-## Requirements
+## Deploy to Azure
 
-- Python 3.11 or newer
-- Git
+### From your machine
 
-No Azure account, Azure CLI, credentials, cloud services, or paid infrastructure are required.
+```bash
+az login
+cd azure/terraform
+cp terraform.tfvars.example terraform.tfvars   # set subscription_id and a unique audit_storage_account_name
+terraform init
+terraform plan
+terraform apply
+```
 
-## Run locally (Windows PowerShell)
+You need **Owner** (or **User Access Administrator**) on the subscription, because Terraform creates the
+identity's role assignments.
 
-```powershell
-py -3.11 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
+### With the Azure DevOps pipeline
+
+1. Create an Azure Resource Manager service connection named `cloudpurge-sc`.
+2. Create a variable group `cloudpurge` with `SUBSCRIPTION_ID`, `TF_STATE_RG`, `TF_STATE_SA` and `AUDIT_SA`.
+3. Uncomment the `backend "azurerm"` block in `azure/terraform/provider.tf`.
+4. Create an environment `cloudpurge-prod` and add an approval check to it.
+5. Run the pipeline with **Plan** and **Apply** ticked.
+
+Every push and pull request runs the tests, runbook lint, `terraform validate` and Checkov without touching Azure.
+
+## Try it safely
+
+1. Create a disk that is attached to nothing:
+   ```bash
+   az group create -n rg-cloudpurge-test -l centralindia
+   az disk create -g rg-cloudpurge-test -n orphan-disk-01 --size-gb 4 --sku Standard_LRS
+   ```
+2. **Automation Account → Runbooks → Invoke-CloudPurge → Start** with `MODE = Report`. The job output shows:
+   ```
+   Disk   orphan-disk-01   RG=rg-cloudpurge-test   NEW CANDIDATE
+   ```
+3. Run it with `MODE = Enforce`: the disk is tagged `pending-review`.
+4. Approve it with the `az tag update` command above and run again: the grace period starts.
+5. Run with `GRACEDAYS = 0` to see the re-check and the deletion, then open the audit container.
+
+When the Report output looks right for your subscription, set `mode = "Enforce"` and apply again.
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `mode` | `Report` | `Report` (dry run) or `Enforce` |
+| `require_approval` | `true` | `false` = delete automatically after the grace period |
+| `grace_days` | `3` | Days between approval and deletion |
+| `resource_types` | `["Disk","PublicIp","Nic"]` | Add `Nsg`, `Snapshot`, `EmptyResourceGroup` to widen |
+| `snapshot_retention_days` | `30` | Age at which snapshots count as unused |
+| `schedule_time` | `02:00` | Daily run time (IST) |
+| `audit_retention_days` | `365` | How long audit files are kept |
+
+## Offline simulator
+
+`src/cloudpurge` is a Python model of the same workflow that runs on synthetic data with no Azure access.
+It is used to design and test the rules, and runs in CI on every commit.
+
+```bash
 python -m pip install -e ".[dev]"
-```
-
-Run tests and lint:
-
-```powershell
 python -m pytest
-python -m ruff check src tests
-```
-
-Run the sample simulation:
-
-```powershell
 python -m cloudpurge demo --input data/sample_inventory.json --output data/demo-report.json
 python -m cloudpurge candidates
-python -m cloudpurge approvals
+python -m cloudpurge decide --resource-id "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/lab-rg/providers/Microsoft.Compute/disks/orphan-disk-01" --decision approve --approver "Demo Reviewer" --ticket "DEMO-1001"
 python -m cloudpurge audit
 ```
 
-Approve or reject a simulated candidate:
-
-```powershell
-python -m cloudpurge decide --resource-id "/subscriptions/demo-sub/resourceGroups/lab-rg/providers/Microsoft.Compute/disks/orphan-disk-01" --decision approve --approver "Demo Reviewer" --ticket "DEMO-1001"
-```
-
-The approval is only a workflow demonstration. It cannot trigger an Azure action.
-
-The local database defaults to `data/cloudpurge.db`. Generated reports and databases are excluded by `.gitignore`.
-
-## Safety boundaries
-
-- The inventory is synthetic and stored in the repository.
-- The application has no Azure SDK dependencies or credential handling.
-- The application cannot query or modify an Azure subscription.
-- The CLI has no scan or delete command.
-- Approval is a local demonstration, not authenticated production authorization.
-- SQLite audit history is for demonstration and is not tamper-proof.
-
-## Roadmap
-
-1. Improve the local demonstration experience and reporting.
-2. Add a small web dashboard for simulated inventory and approvals.
-3. Improve test coverage and CI quality gates.
-4. Document design trade-offs and threat-model decisions.
-
-Live Azure integration, Azure deployment, and real deletion are intentionally excluded from this portfolio project's scope.
-
 ## Author
 
-**Rishi Raj Yadav**  
-Azure Cloud & DevOps Engineer  
+**Rishi Raj Yadav**
+Azure Cloud & DevOps Engineer
 [GitHub @staticnoise404](https://github.com/staticnoise404)

@@ -1,3 +1,15 @@
+# CloudPurge CI/CD
+#   Test     - Python simulator tests, Ruff, smoke test
+#   Validate - runbook lint (PSScriptAnalyzer), terraform fmt/validate, Checkov
+#   Plan     - terraform plan against Azure, saved as an artifact
+#   Apply    - applies the saved plan, only when Apply=true and after environment approval
+#
+# Plan/Apply need:
+#   - Azure Resource Manager service connection "cloudpurge-sc" (Owner or
+#     User Access Administrator, because Terraform creates role assignments)
+#   - Variable group "cloudpurge" with SUBSCRIPTION_ID, TF_STATE_RG, TF_STATE_SA, AUDIT_SA
+#   - Environment "cloudpurge-prod" with an approval check
+
 trigger:
   branches:
     include:
@@ -9,29 +21,158 @@ pr:
     include:
       - main
 
+parameters:
+  - name: Plan
+    displayName: Run terraform plan against Azure
+    type: boolean
+    default: false
+  - name: Apply
+    displayName: Apply the plan (needs Plan)
+    type: boolean
+    default: false
+
+variables:
+  pythonVersion: "3.11"
+  tfDir: "$(System.DefaultWorkingDirectory)/azure/terraform"
+  serviceConnection: "cloudpurge-sc"
+
 pool:
   vmImage: ubuntu-latest
 
-variables:
-  pythonVersion: '3.11'
+stages:
+  - stage: Test
+    displayName: Test simulator
+    jobs:
+      - job: Python
+        steps:
+          - task: UsePythonVersion@0
+            displayName: Select Python $(pythonVersion)
+            inputs:
+              versionSpec: "$(pythonVersion)"
+              addToPath: true
 
-steps:
-  - task: UsePythonVersion@0
-    displayName: Select Python $(pythonVersion)
-    inputs:
-      versionSpec: '$(pythonVersion)'
-      addToPath: true
+          - script: |
+              python -m pip install --upgrade pip
+              python -m pip install -e ".[dev]"
+            displayName: Install package and development tools
 
-  - script: |
-      python -m pip install --upgrade pip
-      python -m pip install -e ".[dev]"
-    displayName: Install package and development tools
+          - script: python -m pytest
+            displayName: Run unit tests
 
-  - script: python -m pytest
-    displayName: Run unit tests
+          - script: python -m ruff check src tests
+            displayName: Run Ruff lint checks
 
-  - script: python -m ruff check src tests
-    displayName: Run Ruff lint checks
+          - script: python -m cloudpurge demo --input data/sample_inventory.json --output "$(Agent.TempDirectory)/cloudpurge-report.json" --database "$(Agent.TempDirectory)/cloudpurge-ci.db"
+            displayName: Run sample inventory smoke test
 
-  - script: python -m cloudpurge demo --input data/sample_inventory.json --output "$(Agent.TempDirectory)/cloudpurge-report.json" --database "$(Agent.TempDirectory)/cloudpurge-ci.db"
-    displayName: Run safe sample inventory smoke test
+  - stage: Validate
+    displayName: Validate runbook and Terraform
+    dependsOn: []
+    jobs:
+      - job: Runbook
+        steps:
+          - pwsh: |
+              Set-PSRepository PSGallery -InstallationPolicy Trusted
+              Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+              Invoke-ScriptAnalyzer -Path azure/runbooks -Recurse -Severity Error -EnableExit
+            displayName: PSScriptAnalyzer
+
+      - job: Terraform
+        steps:
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: "latest"
+
+          - script: terraform fmt -check -recursive
+            displayName: terraform fmt
+            workingDirectory: $(tfDir)
+
+          - script: |
+              terraform init -backend=false
+              terraform validate
+            displayName: terraform validate
+            workingDirectory: $(tfDir)
+
+          - script: |
+              pip install checkov
+              checkov -d . --framework terraform --soft-fail
+            displayName: Checkov scan
+            workingDirectory: $(tfDir)
+
+  - ${{ if eq(parameters.Plan, true) }}:
+    - stage: Plan
+      dependsOn: [Test, Validate]
+      variables:
+        - group: cloudpurge
+      jobs:
+        - job: Plan
+          steps:
+            - task: TerraformInstaller@1
+              inputs:
+                terraformVersion: "latest"
+
+            - task: AzureCLI@2
+              displayName: terraform plan
+              inputs:
+                azureSubscription: $(serviceConnection)
+                scriptType: bash
+                scriptLocation: inlineScript
+                addSpnToEnvironment: true
+                workingDirectory: $(tfDir)
+                inlineScript: |
+                  export ARM_CLIENT_ID=$servicePrincipalId
+                  export ARM_CLIENT_SECRET=$servicePrincipalKey
+                  export ARM_TENANT_ID=$tenantId
+                  export ARM_SUBSCRIPTION_ID=$(SUBSCRIPTION_ID)
+                  terraform init \
+                    -backend-config="resource_group_name=$(TF_STATE_RG)" \
+                    -backend-config="storage_account_name=$(TF_STATE_SA)" \
+                    -backend-config="container_name=tfstate" \
+                    -backend-config="key=cloudpurge.tfstate"
+                  terraform plan \
+                    -var="subscription_id=$(SUBSCRIPTION_ID)" \
+                    -var="audit_storage_account_name=$(AUDIT_SA)" \
+                    -out=tfplan
+
+            - publish: $(tfDir)/tfplan
+              artifact: tfplan
+
+  - ${{ if and(eq(parameters.Plan, true), eq(parameters.Apply, true)) }}:
+    - stage: Apply
+      dependsOn: Plan
+      variables:
+        - group: cloudpurge
+      jobs:
+        - deployment: Apply
+          environment: cloudpurge-prod
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - download: current
+                    artifact: tfplan
+
+                  - task: TerraformInstaller@1
+                    inputs:
+                      terraformVersion: "latest"
+
+                  - task: AzureCLI@2
+                    displayName: terraform apply
+                    inputs:
+                      azureSubscription: $(serviceConnection)
+                      scriptType: bash
+                      scriptLocation: inlineScript
+                      addSpnToEnvironment: true
+                      workingDirectory: $(tfDir)
+                      inlineScript: |
+                        export ARM_CLIENT_ID=$servicePrincipalId
+                        export ARM_CLIENT_SECRET=$servicePrincipalKey
+                        export ARM_TENANT_ID=$tenantId
+                        export ARM_SUBSCRIPTION_ID=$(SUBSCRIPTION_ID)
+                        terraform init \
+                          -backend-config="resource_group_name=$(TF_STATE_RG)" \
+                          -backend-config="storage_account_name=$(TF_STATE_SA)" \
+                          -backend-config="container_name=tfstate" \
+                          -backend-config="key=cloudpurge.tfstate"
+                        terraform apply -auto-approve $(Pipeline.Workspace)/tfplan/tfplan

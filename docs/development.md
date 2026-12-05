@@ -23,8 +23,9 @@ python -m cloudpurge audit
 
 ## Design conventions
 
-- Keep the project local and sample-data driven.
-- Do not add Azure credentials, SDK clients, live subscription scanning, or cloud deployment.
+- Keep the Python simulator local and sample-data driven: no Azure credentials or SDK clients in `src/`.
+- Live Azure behavior belongs in `azure/runbooks` and `azure/terraform` only.
+- Any new live rule must be conservative, documented in `docs/safety-model.md`, and default to opt-in.
 - Keep policy decisions resource-specific and conservative.
 - Treat missing properties as unknown, not as proof of non-use.
 - Tie approvals to an evidence fingerprint. A changed snapshot must require a new review.
@@ -38,4 +39,5 @@ python -m cloudpurge audit
 - [ ] New policy rules include positive, negative, and missing-evidence tests.
 - [ ] No secrets, personal data, or generated local database/report files are committed.
 - [ ] Documentation describes changed behavior.
-- [ ] No real Azure integration or destructive operation is introduced.
+- [ ] Runbook passes PSScriptAnalyzer and Terraform passes `terraform fmt` and `terraform validate`.
+- [ ] Any change to deletion behavior is tested in `Report` mode first and documented in the safety model.

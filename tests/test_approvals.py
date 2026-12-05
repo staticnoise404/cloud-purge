@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -108,7 +108,7 @@ def test_cancel_rejected_after_grace_period(tmp_path, monkeypatch):
     store = ApprovalStore(tmp_path / "approvals.db")
     item = candidate()
     store.upsert_candidate(item)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
     monkeypatch.setattr("cloudpurge.approvals.utc_now", lambda: start)
     store.decide(item["id"], "approve", "Rishi", "CHG-131", grace_hours=1)
     monkeypatch.setattr("cloudpurge.approvals.utc_now", lambda: start + timedelta(hours=2))
@@ -120,7 +120,7 @@ def test_approval_expiry_is_calculated_dynamically(tmp_path, monkeypatch):
     store = ApprovalStore(tmp_path / "approvals.db")
     item = candidate()
     store.upsert_candidate(item)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
     monkeypatch.setattr("cloudpurge.approvals.utc_now", lambda: start)
     store.decide(item["id"], "approve", "Rishi", "CHG-132", grace_hours=1, expiry_days=2)
     monkeypatch.setattr("cloudpurge.approvals.utc_now", lambda: start + timedelta(hours=1))
