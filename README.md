@@ -67,7 +67,8 @@ See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs
 
 - `data/`: synthetic sample inventory
 - `docs/`: architecture, development, and safety model
-- `src/cloudpurge/`: Python package, policy engine, and CLI
+- `src/cloudpurge/`: Python domain logic, CLI, and FastAPI web application
+- `src/cloudpurge/web/templates/` and `static/`: dashboard presentation
 - `tests/`: automated tests
 - `azure-pipelines.yml`: CI pipeline for tests, linting, and the local demo
 
@@ -77,6 +78,19 @@ See [docs/architecture.md](docs/architecture.md) and [docs/safety-model.md](docs
 - Git
 
 No Azure account, Azure CLI, credentials, cloud services, or paid infrastructure are required.
+
+## Web dashboard (local)
+
+Install the application and development dependencies, then start the local web server:
+
+```powershell
+python -m pip install -e ".[dev]"
+python -m uvicorn cloudpurge.web.app:app --reload
+```
+
+Open `http://127.0.0.1:8000`. The first dashboard slice is read-only: it displays the checked-in synthetic inventory and the existing conservative policy assessments. The JSON summary is available at `/api/v1/dashboard`, and `/health` reports the local simulation mode.
+
+To point the dashboard at another local JSON inventory, set `CLOUDPURGE_INVENTORY_PATH` before starting the server. The file must contain synthetic Azure-style records; do not use subscription exports or secrets.
 
 ## Run locally (Windows PowerShell)
 

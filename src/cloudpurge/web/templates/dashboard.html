@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d14">
+  <title>CloudPurge · Governance Console</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/dashboard.css') }}">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="CloudPurge home"><span class="brand-mark">C</span><span>cloud<span class="brand-accent">purge</span></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <a class="nav-item active" href="/"><span>▦</span> Overview</a>
+      <a class="nav-item" href="#inventory"><span>▤</span> Resource inventory</a>
+      <a class="nav-item" href="#inventory"><span>◈</span> Policy assessment</a>
+      <div class="sidebar-bottom"><span class="status-dot"></span> LOCAL SIMULATION<br><small>Synthetic inventory only</small></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">GOVERNANCE / OVERVIEW</div><h1>Control center</h1></div><div class="topbar-right"><span class="environment"><i></i> DEMO ENVIRONMENT</span><span class="avatar">CP</span></div></header>
+      <section class="notice"><span class="notice-icon">ⓘ</span><div><strong>Simulation mode is active</strong><p>CloudPurge is using local synthetic records. No Azure subscription is connected and no resources can be deleted.</p></div><span class="notice-tag">SAFE MODE</span></section>
+
+      <section class="section-heading"><div><h2>Resource posture</h2><p>Conservative policy evaluation across the sample inventory</p></div><span class="updated">SAMPLE DATASET</span></section>
+      <section class="metrics">
+        <article class="metric metric-primary"><div class="metric-label">TOTAL RESOURCES</div><div class="metric-value">{{ dashboard.total_resources }}</div><div class="metric-foot">Loaded from local inventory</div></article>
+        <article class="metric"><div class="metric-label">NEEDS REVIEW</div><div class="metric-value amber">{{ dashboard.needs_review }}</div><div class="metric-foot">Human investigation required</div></article>
+        <article class="metric"><div class="metric-label">PROTECTED</div><div class="metric-value green">{{ dashboard.protected }}</div><div class="metric-foot">Excluded by protection tags</div></article>
+        <article class="metric"><div class="metric-label">IN USE</div><div class="metric-value blue">{{ dashboard.in_use }}</div><div class="metric-foot">Evidence indicates association</div></article>
+        <article class="metric"><div class="metric-label">NOT EVALUATED</div><div class="metric-value muted">{{ dashboard.not_evaluated }}</div><div class="metric-foot">Insufficient policy evidence</div></article>
+      </section>
+
+      <section class="section-heading inventory-heading" id="inventory"><div><h2>Resource inventory</h2><p>Every record is assessed using conservative, review-only rules</p></div><span class="count-pill">{{ dashboard.total_resources }} RECORDS</span></section>
+      <section class="table-panel"><div class="table-scroll"><table><thead><tr><th>RESOURCE</th><th>TYPE</th><th>RESOURCE GROUP</th><th>REGION</th><th>ASSESSMENT</th></tr></thead><tbody>
+      {% for item in dashboard.resources %}
+        <tr><td><strong>{{ item.name }}</strong><small class="resource-id">{{ item.id.split('/')[-1] }}</small></td><td>{{ item.type.split('/')[-1] }}</td><td>{{ item.resourceGroup or '—' }}</td><td>{{ item.location or '—' }}</td><td><span class="badge badge-{{ item.assessment|lower }}">{{ item.assessment|replace('_', ' ') }}</span><small class="reason">{{ item.reason }}</small></td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No synthetic resources found.</td></tr>{% endfor %}
+      </tbody></table></div><div class="table-footer"><span>Showing {{ dashboard.total_resources }} synthetic resources</span><span>Policy engine · read only</span></div></section>
+      <footer>CloudPurge <span>·</span> Local-first governance simulation <span>·</span> No Azure connection / No delete executor</footer>
+    </main>
+  </div>
+</body>
+</html>
