@@ -25,6 +25,9 @@ cloudpurge = "cloudpurge.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"cloudpurge.web" = ["templates/*.html", "static/css/*.css"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
