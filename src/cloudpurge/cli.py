@@ -43,11 +43,11 @@ def _print_table(headers: tuple[str, ...], rows: list[tuple[Any, ...]],
 
     print(line("+", "+", "+"))
     print("| " + " | ".join(_clip(value, width).ljust(width)
-                            for value, width in zip(headers, widths)) + " |")
+                            for value, width in zip(headers, widths, strict=False)) + " |")
     print(line("+", "+", "+"))
     for row in rows:
         print("| " + " | ".join(_clip(value, width).ljust(width)
-                                for value, width in zip(row, widths)) + " |")
+                                for value, width in zip(row, widths, strict=False)) + " |")
     print(line("+", "+", "+"))
 
 

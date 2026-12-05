@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Any
 
 
-class Assessment(str, Enum):
+class Assessment(str, Enum):  # noqa: UP042 - keep str() output unchanged
     NEEDS_REVIEW = "NEEDS_REVIEW"
     PROTECTED = "PROTECTED"
     NOT_EVALUATED = "NOT_EVALUATED"
@@ -27,7 +27,7 @@ class ResourceRecord:
     properties: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_mapping(cls, item: dict[str, Any]) -> "ResourceRecord":
+    def from_mapping(cls, item: dict[str, Any]) -> ResourceRecord:
         if not isinstance(item, dict):
             raise ValueError("Inventory resource must be a JSON object.")
         resource_id = str(item.get("id", "")).strip()

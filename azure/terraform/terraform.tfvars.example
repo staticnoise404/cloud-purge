@@ -1,0 +1,15 @@
+subscription_id            = "00000000-0000-0000-0000-000000000000"
+location                   = "centralindia"
+audit_storage_account_name = "stcloudpurgeaudit01" # must be globally unique
+
+# Start in Report mode (dry run). Switch to Enforce after checking the job output.
+mode             = "Report"
+require_approval = true
+grace_days       = 3
+
+# Conservative default. Add "Nsg", "Snapshot", "EmptyResourceGroup" to widen.
+resource_types          = ["Disk", "PublicIp", "Nic"]
+snapshot_retention_days = 30
+
+schedule_time        = "02:00"
+audit_retention_days = 365

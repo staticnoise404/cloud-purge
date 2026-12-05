@@ -7,14 +7,14 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 
 def utc_now() -> datetime:
     """Return an aware UTC timestamp (kept as a function for deterministic tests)."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _canonical_json(value: Any) -> str:
